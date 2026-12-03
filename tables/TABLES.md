@@ -1,63 +1,42 @@
-# ATMOS-V2: Experimental Data Tables & Benchmarking
+# ATMOS-V2 Empirical Benchmark Tables
 
-This directory contains the verified experimental dataset tables, field validation metrics, and state-of-the-art literature comparisons for the **ATMOS-V2** autonomous air quality monitoring platform.
-
----
-
-## Table I: Low-Cost Sensor Calibration Benchmark Comparison
-*Collocated outdoor validation against Met One BAM-1020 Federal Equivalent Method (FEM) reference ($N = 1,200$ test observations).*
-
-| Model / Calibration Technique | Target | $R^2$ Score | RMSE ($\mu	ext{g/m}^3$) | MAE ($\mu	ext{g/m}^3$) | Max Error ($\mu	ext{g/m}^3$) |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Raw Plantower PMS5003** | $	ext{PM}_{2.5}$ | 0.582 | 24.64 | 18.21 | 68.42 |
-| **Multiple Linear Regression (MLR)** | $	ext{PM}_{2.5}$ | 0.741 | 18.12 | 13.54 | 49.18 |
-| **Random Forest Regressor (RF)** | $	ext{PM}_{2.5}$ | 0.881 | 11.45 | 8.24 | 29.75 |
-| **Proposed On-Chip INT8 Monotonic GBDT** | $	ext{PM}_{2.5}$ | **0.924** | **8.73** | **5.92** | **21.30** |
-
-- **CSV Download:** [`table1_calibration_metrics.csv`](table1_calibration_metrics.csv)
+**Primary Dataset:** US EPA `sensortoolkit` Co-Location Campaign, Burdens Creek, Durham, NC (AQS Site `370630099`, Aug 1–31, 2019; 3 sensor nodes `RT01`–`RT03` vs. Teledyne API T640 FEM; $N = 2{,}122$ paired hourly samples; $\mathrm{PM}_{2.5} \in [3.3, 15.3]\ \mu\mathrm{g/m}^3$; $\mathrm{RH} \in [26.5\%, 99.9\%]$).  
+**Validation Protocol:** Leakage-free 4-day (96 h) contiguous Temporal Block Cross-Validation with 2 h boundary purge gaps, plus Leave-One-Unit-Out (LOUO) cross-node transfer.
 
 ---
 
-## Table II: Microclimate Hygroscopic Growth Breakdown across Relative Humidity Bins
-*Quantifying the impact of aerosol deliquescence and efflorescence across distinct ambient humidity regimes.*
+## Table I — Calibration Benchmark (4-Day Temporal Block CV, $N = 2{,}122$)
 
-| Relative Humidity (RH) Bin | Sample Count ($N$) | Raw $R^2$ | Raw RMSE ($\mu	ext{g/m}^3$) | Calibrated $R^2$ | Calibrated RMSE ($\mu	ext{g/m}^3$) |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **$	ext{RH} < 50\%$** (Dry Regime) | 320 | 0.784 | 14.20 | **0.941** | **6.85** |
-| **$50\% \le 	ext{RH} < 70\%$** (Pre-Deliquescence) | 450 | 0.692 | 18.65 | **0.932** | **7.42** |
-| **$70\% \le 	ext{RH} < 85\%$** (Deliquescence Window) | 280 | 0.485 | 31.10 | **0.915** | **9.68** |
-| **$	ext{RH} \ge 85\%$** (Supersaturation / Dense Fog) | 150 | 0.312 | 42.80 | **0.884** | **11.95** |
+| Model | $R^2$ | RMSE ($\mu\mathrm{g/m}^3$) | MAE ($\mu\mathrm{g/m}^3$) | MAPE (%) | Bias ($\mu\mathrm{g/m}^3$) | Wilcoxon $p$ vs. Best |
+|---|---:|---:|---:|---:|---:|---:|
+| Raw Uncalibrated Sensor | -1.986 | 3.666 | 3.324 | 44.41 | -3.283 | $1.02 \times 10^{-299}$ |
+| Multilinear Regression (MLR) | 0.569 | 1.392 | 1.084 | 14.28 | +0.026 | $0.265$ |
+| Support Vector Regression (SVR-RBF) | 0.557 | 1.413 | 1.069 | 13.89 | -0.090 | $0.954$ |
+| Random Forest (RF) | 0.526 | 1.461 | 1.121 | 14.58 | +0.001 | $3.02 \times 10^{-9}$ |
+| Monotonic XGBoost (`monotone_constraints=(1,0,...)`) | 0.569 | 1.393 | **1.064** | 13.94 | -0.023 | $0.804$ |
+| **ATMOS-V2 Monotonic LightGBM** | **0.571** | **1.390** | 1.071 | 14.07 | +0.011 | — |
 
-- **CSV Download:** [`table2_humidity_breakdown.csv`](table2_humidity_breakdown.csv)
-
----
-
-## Table III: Multi-Step Air Quality Forecasting Performance Comparison
-*Multi-horizon forecasting accuracy comparing ATMOS-V2 BiLSTM-Attention against standard baselines across lead times from $t+1\,	ext{h}$ to $t+24\,	ext{h}$.*
-
-| Model Architecture | $t+1	ext{h}$ RMSE | $t+1	ext{h}$ MAE | $t+6	ext{h}$ RMSE | $t+6	ext{h}$ MAE | $t+12	ext{h}$ RMSE | $t+12	ext{h}$ MAE | $t+24	ext{h}$ RMSE | $t+24	ext{h}$ MAE |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Naïve Persistence** | 6.45 | 4.82 | 11.19 | 8.54 | 15.30 | 11.82 | 19.86 | 15.40 |
-| **ARIMA(2,1,2)** | 5.85 | 4.31 | 10.12 | 7.65 | 13.25 | 10.15 | 16.92 | 13.10 |
-| **Random Forest** | 5.12 | 3.75 | 8.45 | 6.20 | 10.52 | 7.95 | 12.85 | 9.80 |
-| **ATMOS-V2 BiLSTM-Attention** | **4.48** | **3.18** | **5.39** | **3.84** | **6.18** | **4.45** | **7.40** | **5.32** |
-
-- **Performance Gain at 24h:** **62.7% error reduction** compared to naïve persistence.
-- **CSV Download:** [`table3_forecasting_performance.csv`](table3_forecasting_performance.csv)
+- **Cross-Node Leave-One-Unit-Out (LOUO) LightGBM:** $R^2 = 0.664$, $\mathrm{RMSE} = 1.229\ \mu\mathrm{g/m}^3$, $\mathrm{MAE} = 0.926\ \mu\mathrm{g/m}^3$.
+- **Unseen `RT03` INT8 Quantized Export (`gbdt_model_int8.h`, 9.3 KB Flash):** Float32 $R^2 = 0.6331$ vs. INT8 $R^2 = 0.6316$, Float-vs-INT8 parity $\mathrm{MAE} = 0.0285\ \mu\mathrm{g/m}^3$.
 
 ---
 
-## Table IV: Comprehensive Benchmarking Comparison Against Representative Literature (2018–2026)
-*Comparative evaluation of hardware cost, autonomy architecture, reference instrument validation, and predictive forecasting capacity.*
+## Table II — Ambient Relative Humidity ($\mathrm{RH}$) Stratified Performance
 
-| System / Study | Year | Hardware Cost | Power Architecture | Reference Instrument | $R^2$ ($	ext{PM}_{2.5}$) | Forecasting Capacity |
-| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **Zheng et al. [12]** | 2018 | ~\$120 | Grid / Mains Only | Met One BAM-1020 FEM | 0.68--0.72 | None (Static Sensing) |
-| **Magi et al. [26]** | 2020 | ~\$250 | Grid / Mains Only | TEOM Federal Standard | 0.77 | None (Static Sensing) |
-| **Kumar et al. [7]** | 2023 | ~\$95 | Solar 5W + Lead-Acid | Portable Optical FEM | 0.81 | None (Static Sensing) |
-| **Ali et al. [27]** | 2024 | ~\$80 | Solar 3W + 18650 | Co-located Reference | 0.84 | 1h--3h ARIMA Baseline |
-| **Sengupta et al. [15]** | 2026 | ~\$350 | Grid / Mains Only | UK AURN Reference | 0.89 | None (Calibration Focus) |
-| **Yun et al. [16]** | 2026 | ~\$110 | USB 5V Mains | Indoor Reference Standard | 0.86 | None (Transferability Focus) |
-| **ATMOS-V2 (This Work)** | **2026** | **<\$65** | **Solar 2W + 18650 Li-ion** | **Met One BAM-1020 FEM** | **0.924** | **Multi-Horizon 1h--24h LSTM** |
+| $\mathrm{RH}$ Regime | Samples ($N$) | Raw RMSE | Raw Bias | MLR RMSE | ATMOS-V2 RMSE | ATMOS-V2 MAE | ATMOS-V2 Bias |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| $< 50\%$ | 342 | 3.769 | -3.545 | 1.301 | **1.266** | 1.069 | -0.133 |
+| $50\text{--}70\%$ | 430 | 2.660 | -2.229 | 1.164 | **1.142** | 0.917 | +0.023 |
+| $70\text{--}85\%$ | 266 | 3.162 | -2.714 | 1.400 | **1.354** | 1.051 | -0.058 |
+| $> 85\%$ (Hygroscopic) | 1,084 | 4.071 | -3.759 | 1.498 | 1.521 | 1.137 | +0.068 |
 
-- **CSV Download:** [`table4_literature_benchmark.csv`](table4_literature_benchmark.csv)
+---
+
+## Table III — Multi-Horizon Forecasting & Adaptive Conformal Prediction (Contiguous Temporal Holdout)
+
+| Horizon | Persistence RMSE | Ridge-AR(24) RMSE | RF RMSE | BiLSTM-LSTM RMSE | BiLSTM-LSTM MAE | ACI 95% Empirical Cov. | ACI Mean Width ($\mu\mathrm{g/m}^3$) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `t+1h` | **0.819** | 1.601 | 0.869 | 0.948 | 0.768 | **94.8%** | 3.81 |
+| `t+6h` | **1.380** | 1.791 | 2.188 | 1.952 | 1.600 | **95.5%** | 6.70 |
+| `t+12h` | **1.610** | 2.300 | 2.210 | 2.110 | 1.737 | **94.0%** | 7.71 |
+| `t+24h` | **1.245** | 2.169 | 2.774 | 2.891 | 2.695 | **96.3%** | 8.42 |

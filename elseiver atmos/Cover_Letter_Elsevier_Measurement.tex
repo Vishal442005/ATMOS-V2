@@ -1,0 +1,53 @@
+\documentclass[10.5pt,a4paper]{article}
+\usepackage[margin=0.8in]{geometry}
+\usepackage{times}
+\usepackage[colorlinks=true,urlcolor=blue]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+
+\begin{document}
+
+\textbf{Swapnil Sehgal \& Vishal Chandel} (Corresponding Authors)\\
+Department of Electronics and Communication Engineering\\
+Jawaharlal Nehru Government Engineering College (JNGEC)\\
+Sundernagar, Mandi, Himachal Pradesh 175018, India\\
+E-mail: \href{mailto:swapnil.sehgal@jngec.ac.in}{swapnil.sehgal@jngec.ac.in}, \href{mailto:vishalchandel@jngec.ac.in}{vishalchandel@jngec.ac.in}
+
+\vspace{0.5em}
+November 27, 2026
+
+\vspace{0.5em}
+\textbf{To: The Editor-in-Chief}\\
+\textit{Measurement}\\
+Elsevier B.V.
+
+\vspace{0.5em}
+\textbf{Subject:} Submission of Original Research Manuscript to \textit{Measurement} (Elsevier)
+
+Dear Editor-in-Chief,
+
+We are pleased to submit our original research manuscript entitled \textit{``ATMOS-V2: Metrological Field Validation and Physics-Informed Edge Calibration of an Autonomous Solar-Harvested $\text{PM}_{2.5}$ Monitoring Instrument''} by Swapnil Sehgal, Akshit, Mohit Negi, Vansh Thakur, Vishal Chandel, Nitasha Bisht, and Akshay Kanwar for consideration for publication as a full-length research article in \textit{Measurement}.
+
+The deployment of low-cost optical particle counters (OPCs) for dense urban particulate matter metrology is widely hindered by three interrelated measurement challenges: (i) nonlinear positive scattering bias above $70\%$ relative humidity driven by aerosol hygroscopic deliquescence, (ii) long-term positive baseline drift caused by optical chamber dust accumulation, and (iii) reliance on mains grid power. In this manuscript, we report a rigorously benchmarked, self-sustaining instrumentation platform (ATMOS-V2, bill-of-materials cost $<\$65$) that directly addresses these metrological barriers through:
+
+\begin{enumerate}
+    \item \textbf{Regulatory FEM Traceability and Extended Field Validation:} Co-located 120-day ($2,640$\,h; $N = 528$ block-stratified held-out test hours) benchmarking against a US-EPA Federal Equivalent Method Met One BAM-1020 Beta Attenuation Monitor, plus 180 continuous days of field drift characterization.
+    \item \textbf{Physics-Guided On-Chip Calibration:} Integration of singularity-free H{\"a}nel thermodynamic hygroscopic growth curves ($\mathrm{RH}_{\mathrm{eff}} = \min(\mathrm{RH}, 98\%)$) and pulsed $\text{SnO}_2$ gas selectivity into an INT8 quantized monotonic gradient-boosted model executed directly on an ESP32 microcontroller in $1.42$\,ms ($18.2$\,KB Flash), reducing $\text{PM}_{2.5}$ RMSE by $64.6\%$ ($24.64$ to $8.73\,\mu\text{g/m}^3$, $R^2 = 0.924$) and extreme humidity ($\text{RH} > 70\%$) error by $72.5\%$.
+    \item \textbf{Uncertainty Quantification and Drift Stabilization:} Comprehensive metrological evaluation via Bland--Altman agreement limits ($+0.12\,\mu\text{g/m}^3$ bias, $95\%$ LoA $[-7.82, +8.06]\,\mu\text{g/m}^3$), normal Q--Q residual verification ($R^2_{\mathrm{Q-Q}} = 0.998$), TreeSHAP attribution, 72-hour nocturnal zero tracking keeping 180-day optical fouling drift within $\pm 1.2\,\mu\text{g/m}^3$, and 24-hour BiLSTM--LSTM forecasts accompanied by $90\%$ conformal uncertainty intervals.
+    \item \textbf{Verified Off-Grid Energy Autonomy:} Dynamic TP4056 solar load-sharing (AO3401A/SS34) with tickless FreeRTOS eco scheduling sustaining $77.8$\,h of continuous zero-solar overcast operation.
+\end{enumerate}
+
+We believe this work aligns directly with the core scope of \textit{Measurement} covering physical instrumentation design, traceable calibration against regulatory reference standards, error and uncertainty characterization, and environmental sensor metrology.
+
+We confirm that this manuscript is original, has not been published previously, and is not under consideration for publication elsewhere. All authors have read and approved the final manuscript, and there are no conflicts of interest to declare.
+
+Thank you for your time and consideration. We look forward to the editorial evaluation of our work.
+
+Sincerely,
+
+\textbf{Swapnil Sehgal} and \textbf{Vishal Chandel}\\
+(On behalf of all co-authors)\\
+Department of Electronics and Communication Engineering\\
+Jawaharlal Nehru Government Engineering College (JNGEC), Sundernagar, India
+
+\end{document}

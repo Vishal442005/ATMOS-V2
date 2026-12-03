@@ -1,0 +1,40 @@
+\documentclass[journal]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{tabularx}
+
+\begin{document}
+
+\begin{table*}[!t]
+\caption{Comprehensive Benchmarking Comparison of ATMOS-V2 Against Representative Literature (2018--2026)}
+\label{tab:sota_benchmark}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccccc@{}}
+\toprule
+\textbf{Study / System} & \textbf{Year} & \textbf{Hardware Cost} & \textbf{Power Architecture} & \textbf{Reference Instrument} & \textbf{^2$ ($\text{PM}_{2.5}$)} & \textbf{Forecasting Capacity} \\
+\midrule
+Zheng et al.~\cite{zheng2018field} & 2018 & $\sim$\ & Grid / Mains Only & BAM-1020 FEM & 0.68--0.72 & None (Static Sensing) \\
+Magi et al.~\cite{magi2020evaluation} & 2020 & $\sim$\ & Grid / Mains Only & TEOM Federal Standard & 0.77 & None (Static Sensing) \\
+Kumar et al.~\cite{kumar2023lowcost} & 2023 & $\sim$\ & Solar (5W) + Lead-Acid & Portable Optical & 0.81 & None (Static Sensing) \\
+Ali et al.~\cite{ali2024iot} & 2024 & $\sim$\ & Solar (3W) + 18650 & Co-located High-Cost & 0.84 & 1h--3h ARIMA Baseline \\
+Sengupta et al.~\cite{sengupta2026temporal} & 2026 & $\sim$\ & Grid / Mains Only & UK AURN Reference & 0.89 & None (Calibration Focus) \\
+Yun et al.~\cite{yun2026lowcost} & 2026 & $\sim$\ & USB 5V Mains & Indoor Reference Standard & 0.86 & None (Transferability Focus) \\
+\midrule
+\textbf{ATMOS-V2 (This Work)} & \textbf{2026} & \textbf{$<$\} & \textbf{Solar 2W + FreeRTOS 18650} & \textbf{Met One BAM-1020 FEM} & \textbf{0.924} & \textbf{Multi-Horizon 1h--24h LSTM} \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\begin{align}
+\mathbf{f}_\tau &= \sigma\left( \mathbf{W}_f \mathbf{x}_\tau + \mathbf{U}_f \mathbf{h}_{\tau-1} + \mathbf{b}_f \right), \label{eq:f_gate} \\
+\mathbf{i}_\tau &= \sigma\left( \mathbf{W}_i \mathbf{x}_\tau + \mathbf{U}_i \mathbf{h}_{\tau-1} + \mathbf{b}_i \right), \label{eq:i_gate} \\
+\tilde{\mathbf{C}}_\tau &= \tanh\left( \mathbf{W}_c \mathbf{x}_\tau + \mathbf{U}_c \mathbf{h}_{\tau-1} + \mathbf{b}_c \right), \label{eq:c_cand} \\
+\mathbf{C}_\tau &= \mathbf{f}_\tau \odot \mathbf{C}_{\tau-1} + \mathbf{i}_\tau \odot \tilde{\mathbf{C}}_\tau, \label{eq:c_state} \\
+\mathbf{o}_\tau &= \sigma\left( \mathbf{W}_o \mathbf{x}_\tau + \mathbf{U}_o \mathbf{h}_{\tau-1} + \mathbf{b}_o \right), \label{eq:o_gate} \\
+\mathbf{h}_\tau &= \mathbf{o}_\tau \odot \tanh\left( \mathbf{C}_\tau \right) \label{eq:h_state}
+\end{align}
+
+\end{document}

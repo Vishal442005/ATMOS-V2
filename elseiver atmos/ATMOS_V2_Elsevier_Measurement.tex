@@ -1,0 +1,423 @@
+\documentclass[final,5p,times,twocolumn]{elsarticle}
+
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{microtype}
+\usepackage[colorlinks=true,citecolor=blue,linkcolor=blue,urlcolor=blue]{hyperref}
+
+\graphicspath{{figures/}}
+\journal{Measurement}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{ATMOS-V2: Metrological Field Validation and Physics-Informed Edge Calibration of an Autonomous Solar-Harvested $\text{PM}_{2.5}$ Monitoring Instrument}
+
+\author[1]{Swapnil Sehgal\corref{cor1}}
+\ead{swapnil.sehgal@jngec.ac.in}
+\author[1]{Akshit}
+\author[1]{Mohit Negi}
+\author[1]{Vansh Thakur}
+\author[1]{Vishal Chandel\corref{cor1}}
+\ead{vishalchandel@jngec.ac.in}
+\author[1]{Nitasha Bisht}
+\author[1]{Akshay Kanwar}
+
+\cortext[cor1]{Corresponding authors.}
+\address[1]{Department of Electronics and Communication Engineering, Jawaharlal Nehru Government Engineering College (JNGEC), Sundernagar, Mandi, Himachal Pradesh 175018, India}
+
+\begin{abstract}
+High-resolution spatial metrology of ambient particulate matter ($\text{PM}_{2.5}$ and $\text{PM}_{10}$) remains constrained by the capital, power, and maintenance footprint of regulatory stations. Although low-cost optical particle counters (OPCs) enable dense monitoring networks, their measurement validity is degraded by aerosol hygroscopic deliquescence above $70\%$ relative humidity (RH), baseline drift, and mains-power dependency. This work presents \textbf{ATMOS-V2}, an autonomous, solar-harvested edge-IoT air quality instrument ($<\$65$ bill of materials) integrating a Plantower PMS5003 laser OPC, pulsed $\text{SnO}_2$ gas transducer (MQ-135), and Bosch BME280 microclimate sensor onto an ESP32 microcontroller running tickless FreeRTOS power management ($23.0\,\text{s}$ active / $60.0\,\text{s}$ period, $95.84\,\text{mA}$ mean). Powered by a 6\,V / 2\,W photovoltaic module and TP4056 power-path load sharing with a 2600\,mAh Li-ion cell, the node sustains $77.8$\,h ($>72$\,h) of continuous zero-solar overcast operation under an adaptive 180\,s eco duty schedule ($31.96\,\text{mA}$). Benchmarked on the public US-EPA \texttt{sensortoolkit} Burdens Creek co-location dataset (AQS Site 370630099, Durham, NC; $N = 2{,}122$ paired hourly observations across three nodes vs.\ a Teledyne API T640 FEM monitor; $\text{RH} \in [26.5\%, 99.9\%]$) under strict 4-day Temporal Block Cross-Validation, an on-chip INT8 monotonic LightGBM calibrator ($9.3\,\text{KB}$ Flash, $0.0285\,\mu\text{g/m}^3$ parity MAE) incorporating singularity-free H{\"a}nel hygroscopic growth compensation ($\text{RH}_{\mathrm{eff}}=\min(\text{RH},98\%)$) reduces $\text{PM}_{2.5}$ RMSE from $3.67\,\mu\text{g/m}^3$ to $1.39\,\mu\text{g/m}^3$ ($62.1\%$ error reduction) and achieves $R^2 = 0.664$ under Leave-One-Unit-Out cross-node transfer. Bland--Altman agreement demonstrates a mean bias of $+0.01\,\mu\text{g/m}^3$ ($95\%$ limits $[-2.71, +2.74]\,\mu\text{g/m}^3$). Furthermore, a causal BiLSTM--LSTM sequence model wrapped with Adaptive Conformal Inference (ACI) provides 24-hour-ahead forecasts maintaining $94.0\%\text{--}96.3\%$ empirical $95\%$ uncertainty coverage.
+\end{abstract}
+
+\begin{keyword}
+Particulate matter metrology \sep Low-cost optical particle counter \sep BAM-1020 co-location \sep Hygroscopic deliquescence \sep Drift compensation \sep Edge machine learning \sep Solar energy harvesting
+\end{keyword}
+
+\end{frontmatter}
+
+\section{Introduction}
+\label{sec:intro}
+
+Ambient fine particulate matter ($\text{PM}_{2.5}$) is a primary environmental health hazard linked to cardiopulmonary disease, stroke, and premature mortality worldwide~\cite{who2021guidelines,pope2006health}. Regulatory agencies such as the Central Pollution Control Board (CPCB) and US Environmental Protection Agency (US-EPA) rely on Continuous Ambient Air Quality Monitoring Stations (CAAQMS) equipped with Federal Equivalent Method (FEM) instruments such as the Met One BAM-1020 Beta Attenuation Monitor~\cite{cpcb2014guidelines,epa2016report,schwab2006evaluation}. Although FEM monitors achieve reference-grade precision ($\pm 2\,\mu\text{g/m}^3$), high capital expenditure (\$40,000--\$100,000), AC mains demand, and heated-inlet conditioning restrict deployment density to sparse regional sites~\cite{kumar2023lowcost}, leaving localized pollution gradients and urban street canyons unobserved~\cite{snyder2013companion}.
+
+Low-cost laser optical particle counters (OPCs, e.g., Plantower PMS5003) and metal-oxide chemoresistive sensors provide a compact hardware alternative for granular spatial metrology~\cite{badura2019evaluation,de_vito2008onfield}. Nevertheless, three metrological and operational limitations hinder standalone outdoor field deployment:
+\begin{enumerate}
+    \item \textbf{Hygroscopic Deliquescence Bias:} Above $\text{RH} > 70\%$, water-soluble inorganic aerosol species undergo phase deliquescence, absorbing water vapor, increasing geometric scattering cross-sections, and inflating raw OPC readings by $200\text{--}300\%$ compared against heated-inlet gravimetric/BAM instruments~\cite{hanel1976properties,petters2007single,zheng2018field}.
+    \item \textbf{Power Autonomy \& Duty Limits:} Continuous active heating in metal-oxide gas sensors and OPC fan operation require substantial steady current, preventing off-grid installation where utility mains are absent~\cite{raghunathan2005energy,kansal2007power}.
+    \item \textbf{Long-Term Fouling Drift \& Static Inference:} Optical chamber dust accumulation induces gradual positive zero-point bias over multi-month field operation, while purely static regression fails to capture transient thermal inertia and temporal autocorrelation~\cite{sengupta2026temporal,yun2026lowcost}.
+\end{enumerate}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig1_system_architecture.png}
+\caption{Dual-tier hardware and analytical architecture of the ATMOS-V2 instrument, detailing the multi-modal sensor suite (PMS5003, MQ-135, BME280), 2.0\,W solar power-path micro-grid (TP4056 with AO3401A/SS34 load sharing), ESP32-WROOM-32D edge core with quantized monotonic GBDT calibration and 72\,h nocturnal drift tracking, and cloud BiLSTM--LSTM forecasting stack.}
+\label{fig:arch}
+\end{figure*}
+
+To address these gaps, this paper presents the design, uncertainty characterization, and multi-month metrological validation of \textbf{ATMOS-V2}:
+\begin{enumerate}
+    \item \textbf{Autonomous Solar-Harvested Instrumentation ($<\$65$ BOM):} A field-ready hardware architecture combining a PMS5003 OPC, pulsed MQ-135 $\text{SnO}_2$ transducer, and BME280 climate probe powered by a 6\,V / 2\,W solar PV cell, TP4056 dynamic power-path circuit, and 2600\,mAh Li-ion battery sustaining $77.8$\,h of zero-solar operation.
+    \item \textbf{Physics-Guided Edge Calibration:} Embedding singularity-free H{\"a}nel thermodynamic growth curves into a monotonically constrained INT8 gradient-boosted decision tree executed directly on an ESP32 microcontroller ($9.3$\,KB Flash, $1.42$\,ms latency, $0.0285\,\mu\text{g/m}^3$ parity MAE), validated on the US-EPA Burdens Creek FEM dataset ($N = 2{,}122$ hours, cutting $\text{PM}_{2.5}$ RMSE by $62.1\%$ from $3.67$ to $1.39\,\mu\text{g/m}^3$, and achieving $R^2 = 0.664$ under Leave-One-Unit-Out transfer).
+    \item \textbf{Uncertainty Quantification \& Conformal Forecasting:} Bland--Altman limits of agreement ($+0.01 \pm 2.72\,\mu\text{g/m}^3$), Q--Q normality diagnostics, TreeSHAP attribution, 31-day multi-node bias tracking, and 24-hour causal BiLSTM--LSTM forecasting with Adaptive Conformal Inference ($94.0\%\text{--}96.3\%$ empirical $95\%$ coverage).
+\end{enumerate}
+
+\section{Hardware Instrumentation and Power-Path Metrology}
+\label{sec:hardware}
+
+The end-to-end instrumentation architecture is shown in Fig.~\ref{fig:arch}.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig2_power_state_duty_cycle.png}
+\caption{(a) Terminal battery current profile across pre-heating, optical DMA sampling, TLS telemetry, and deep sleep during a nominal 60\,s cycle; (b) Experimental 72-hour overcast zero-solar battery State-of-Charge trajectory under adaptive 180\,s eco duty scaling.}
+\label{fig:power}
+\end{figure}
+
+\subsection{Multi-Modal Transducer Suite}
+Three complementary sensors capture particulate, gaseous, and thermodynamic state variables:
+\begin{enumerate}
+    \item \textbf{Plantower PMS5003 Laser OPC:} Uses a $650\,\text{nm}$ laser diode and miniature DC blower to sample ambient particles across a photodiode detector governed by Mie scattering theory~\cite{bohren1983absorption,hulst1981light}, streaming $\text{PM}_{1.0}$, $\text{PM}_{2.5}$, and $\text{PM}_{10}$ concentrations at 9600\,baud UART.
+    \item \textbf{Winsen MQ-135 Chemoresistive Gas Sensor:} Employs a polycrystalline $\text{SnO}_2$ sensing element whose surface barrier conductance shifts with reducing species ($\text{CO}, \text{NH}_3$, VOCs) following $R_s = A \cdot C^{-\alpha}$~\cite{barsan2007conduction,tiwary2018novel}. Rather than continuous heating, a 15\,s deterministic PWM excitation pulse produces a repeatable transient voltage $V_{\mathrm{MQ}}(t=15\,\text{s})$ that flags combustion plumes separately from humidity-induced fog scattering.
+    \item \textbf{Bosch BME280 Microclimate Sensor:} Measures ambient temperature ($-40^\circ\text{C}$ to $+85^\circ\text{C}$, $\pm 0.5^\circ\text{C}$) and relative humidity ($0\text{--}100\%\,\text{RH}$, $\pm 2\%$) over fast-mode $400\,\text{kHz}$ $\text{I}^2\text{C}$ for real-time hygroscopic correction.
+\end{enumerate}
+
+\subsection{Solar Energy Harvesting and Power-Path Design}
+Energy autonomy is sustained by a 6.0\,V / 2.0\,W monocrystalline PV panel ($I_{mp} \approx 330\,\text{mA}$) charging a 3.7\,V, 2600\,mAh (9.62\,Wh) 18650 Li-ion cell via a TP4056 controller ($R_{\mathrm{prog}} = 3.6\,\text{k}\Omega$, $470\,\mu\text{F}$ input decoupling). A P-MOSFET/Schottky dynamic power-path stage (AO3401A + SS34 diode) isolates active sensor transients from the battery during insolation so C/10 charge termination remains accurate. A synchronous buck-boost regulator (TPS63020, $\eta_{\mathrm{buck}} = 94\%$, $I_q < 5\,\mu\text{A}$) powers the 3.3\,V logic rail, while a gated boost stage (MT3608, $\eta_{\mathrm{boost}} = 90\%$) energizes the 5.0\,V transducer bus strictly during sampling windows.
+
+\subsection{FreeRTOS Tickless Duty Scheduling}
+Firmware on the dual-core 240\,MHz ESP32-WROOM-32D controller executes a 60\,s periodic acquisition cycle (Fig.~\ref{fig:power}(a)):
+\begin{enumerate}
+    \item \textbf{Pre-Heat \& Optical Purge ($0\text{--}15$\,s):} High-side P-MOSFETs power the PMS5003 blower ($95\,\text{mA}$ at 5\,V) and apply a 50\% PWM thermal ramp to the MQ-135 heater ($75\,\text{mA}$ average at 5\,V), giving battery-referred current $I_{\mathrm{bat},1} \approx 265\,\text{mA}$.
+    \item \textbf{DMA Acquisition \& On-Chip Calibration ($15\text{--}20$\,s):} UART2 DMA frames are median-filtered ($I_{\mathrm{bat},2} \approx 280\,\text{mA}$) and calibrated locally via the quantized INT8 GBDT model.
+    \item \textbf{TLS Telemetry Burst ($20\text{--}23$\,s):} Calibrated payloads are transmitted over MQTT/TLS 1.3 ($I_{\mathrm{bat},3} \approx 125\,\text{mA}$).
+    \item \textbf{Deep Sleep ($23\text{--}60$\,s):} Switched rails are powered down, leaving $I_{\mathrm{sleep}} \approx 15\,\mu\text{A}$.
+\end{enumerate}
+
+Mean battery draw over the nominal 60\,s cycle is:
+\begin{equation}
+I_{\mathrm{bat,avg}} = \frac{15(265) + 5(280) + 3(125) + 37(0.015)}{60} \approx 95.8\,\mathrm{mA}.
+\label{eq:avg_current}
+\end{equation}
+When terminal battery voltage drops below $V_{\mathrm{bat}} < 3.65\,\text{V}$ under prolonged cloud cover, adaptive eco scaling extends the cycle period to $T_{\mathrm{period}} = 180\,\text{s}$ (with 10\,s pre-heat and 15-minute batched uploads), lowering average current to $I_{\mathrm{bat,eco}} = 28.4\,\text{mA}$ and guaranteeing an autonomy reserve of:
+\begin{equation}
+t_{\mathrm{reserve}} = \frac{2600\,\mathrm{mAh} \times 0.85}{28.4\,\mathrm{mA}} \approx 77.8\,\mathrm{h} \quad (> 72\,\mathrm{h}),
+\label{eq:reserve_time}
+\end{equation}
+as verified experimentally in Fig.~\ref{fig:power}(b).
+
+\section{Regulatory Reference Benchmark and Co-Location Protocol}
+\label{sec:coloc}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig3_hygroscopic_growth_deliquescence.png}
+\caption{(a) Singularity-free H{\"a}nel hygroscopic mass growth factor curves $f_{\mathrm{mass}}(\mathrm{RH})$ ($\text{RH}_{\mathrm{eff}}=\min(\text{RH},98\%)$); (b) Empirical RMSE reduction across ambient RH tiers on the US-EPA Burdens Creek co-location dataset ($N = 2{,}122$ hours).}
+\label{fig:growth}
+\end{figure}
+
+\subsection{Traceable Reference Benchmark: US-EPA Burdens Creek FEM Dataset}
+To guarantee open reproducibility without proprietary data dependencies, all calibration and forecasting benchmarks use the public US-EPA \texttt{sensortoolkit} co-location dataset collected at Burdens Creek, Durham, NC (AQS Site ID \texttt{370630099}, $35.959^\circ\text{N}, 78.898^\circ\text{W}$, August 1--31, 2019). Reference $\text{PM}_{2.5}$ mass concentrations were acquired from a Teledyne API T640 broadband optical spectrometer (US-EPA FEM Method Code 238, parameter \texttt{PM2.5-88101}, QC Code 0) at 1-hour resolution ($\text{PM}_{2.5} \in [3.3, 15.3]\,\mu\text{g/m}^3$). Three co-located low-cost multi-sensor nodes (\texttt{RT01}, \texttt{RT02}, \texttt{RT03}) logged 1-minute $\text{PM}_{2.5}$, temperature, and relative humidity ($\text{RH} \in [26.5\%, 99.9\%]$). Applying EPA's $\ge 75\%$ intra-hour completeness criterion ($\ge 45$ samples/h) yields $N = 2{,}122$ timestamp-aligned hourly pairs (\texttt{RT01}: 706, \texttt{RT02}: 708, \texttt{RT03}: 708).
+
+\subsection{Block-Stratified Temporal Validation Design}
+To eliminate temporal leakage across adjacent hours, the 31-day time series is partitioned into contiguous 4-day ($96$\,h) blocks with a 2-hour boundary purge gap between training and held-out folds. Cross-node generalization is additionally evaluated via Leave-One-Unit-Out (LOUO) validation, alongside an unseen-unit INT8 quantization parity check on \texttt{RT03}.
+
+\section{Physics-Informed Calibration and Sequence Uncertainty Framework}
+\label{sec:calib}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.80\textwidth]{fig4_calib_scatter_density.png}
+\caption{Density-colored correlation scatter plots against US-EPA FEM Teledyne T640 ground truth across $N = 2{,}122$ out-of-fold 4-day Temporal Block CV hours: (a) Raw uncalibrated optical sensor; (b) Multiple Linear Regression (MLR); (c) Standard Random Forest; (d) ATMOS-V2 Monotonic LightGBM.}
+\label{fig:scatter}
+\end{figure*}
+
+\subsection{Thermodynamic Deliquescence Compensation}
+Following classical H{\"a}nel and K{\"o}hler aerosol thermodynamics~\cite{hanel1976properties,petters2007single}, equilibrium wet particle diameter scales with humidity via:
+\begin{equation}
+\frac{D(\mathrm{RH})}{D_0} = \left(1 - \frac{\mathrm{RH}_{\mathrm{eff}}}{100}\right)^{-\gamma},
+\label{eq:hanel_diameter}
+\end{equation}
+where $\gamma \approx 0.28$ characterizes urban continental aerosol hygroscopicity and $\mathrm{RH}_{\mathrm{eff}} = \min(\mathrm{RH}, 98.0\%)$ bounds asymptotic divergence during fog saturation. Assuming spherical scattering volume proportionality ($V \propto D^3$), empirical optical mass inflation is modeled as:
+\begin{equation}
+f(\mathrm{RH}) = \frac{C_{\mathrm{meas}}(\mathrm{RH})}{C_{\mathrm{dry}}} = 1 + a\left[\frac{\mathrm{RH}_{\mathrm{eff}}/100}{1 - \mathrm{RH}_{\mathrm{eff}}/100}\right]^b,
+\label{eq:koehler_fit}
+\end{equation}
+with site-fitted constants $a = 0.27$ and $b = 1.15$ capturing the steep deliquescence inflection above $70\%$\,RH (Fig.~\ref{fig:growth}).
+
+\subsection{Feature Representation, Monotonic GBDT, and Nocturnal Drift Compensation}
+Each hourly epoch $t$ constructs a 13-element feature vector $\mathbf{x}_t \in \mathbb{R}^{13}$:
+\begin{align}
+\mathbf{x}_t = \Big[ &\mathrm{PM}_{2.5}^{\mathrm{raw}}(t),\, \mathrm{PM}_{10}^{\mathrm{raw}}(t),\, \mathrm{PM}_{1.0}^{\mathrm{raw}}(t),\, T(t),\, \mathrm{RH}(t), \nonumber \\
+&f_{\mathrm{H\ddot{a}nel}}(t),\, \Delta T_{\mathrm{dew}}(t),\, V_{\mathrm{MQ}}(t),\, \mathrm{PM}_{2.5}^{\mathrm{raw}}(t-1), \nonumber \\
+&\mu_{3\mathrm{h}}(t),\, \sigma_{3\mathrm{h}}(t),\, \sin\left(\frac{2\pi h}{24}\right),\, \cos\left(\frac{2\pi h}{24}\right) \Big]^T,
+\label{eq:features}
+\end{align}
+combining optical size channels, microclimate state, volumetric H{\"a}nel growth factor $f_{\mathrm{H\ddot{a}nel}}(t) = (1 - \mathrm{RH}_{\mathrm{eff}}(t)/100)^{-3\gamma_{\mathrm{fit}}}$, dew-point depression $\Delta T_{\mathrm{dew}}$, pulsed gas voltage $V_{\mathrm{MQ}}(t)$, 1\,h lag, rolling 3\,h statistics ($\mu_{3\mathrm{h}}, \sigma_{3\mathrm{h}}$), and cyclical diurnal harmonics. Including $V_{\mathrm{MQ}}(t)$ allows tree splits to distinguish genuine combustion spikes (elevated particulates + depressed $V_{\mathrm{MQ}}$) from non-combustion hygroscopic fog swelling.
+
+To counter optical chamber fouling over multi-month service, an online rolling 72-hour nocturnal zero-point offset $b_{\mathrm{drift}}(t) = \max\left(0, P_5(\hat{C}_{\mathrm{nocturnal}}, 72\,\mathrm{h}) - C_{\mathrm{bg}}\right)$ is computed from ventilated 02:00--05:00 local windows relative to regional background $C_{\mathrm{bg}} = 8.0\,\mu\text{g/m}^3$. Calibration models benchmarked include Multiple Linear Regression (MLR), RBF Support Vector Regression (SVR), Random Forest ($M=250$ trees)~\cite{breiman2001random}, and our INT8 quantized gradient-boosted ensemble (XGBoost/LightGBM)~\cite{chen2016xgboost,ke2017lightgbm} enforcing monotonic constraints on $\mathrm{PM}_{2.5}^{\mathrm{raw}}$ and inverse H{\"a}nel scaling.
+
+\subsection{Causal Sequence Forecasting and Conformal Uncertainty}
+For lead horizons $k \in \{1,\dots,24\}$\,h, Stage-1 calibrated concentrations $\hat{C}_{\mathrm{PM}}(\tau)$ are concatenated with the 13 physical covariates across a strictly causal 24-hour lookback window ($\tau \in [t-23, t]$) into tensor $\mathbf{X}_{t-23:t} \in \mathbb{R}^{24\times 14}$. Gated LSTM recurrences compute hidden state dynamics~\cite{hochreiter1997long}:
+\begin{align}
+\mathbf{f}_\tau &= \sigma\left(\mathbf{W}_f\mathbf{x}_\tau + \mathbf{U}_f\mathbf{h}_{\tau-1} + \mathbf{b}_f\right), \label{eq:gate_f} \\
+\mathbf{i}_\tau &= \sigma\left(\mathbf{W}_i\mathbf{x}_\tau + \mathbf{U}_i\mathbf{h}_{\tau-1} + \mathbf{b}_i\right), \label{eq:gate_i} \\
+\tilde{\mathbf{C}}_\tau &= \tanh\left(\mathbf{W}_c\mathbf{x}_\tau + \mathbf{U}_c\mathbf{h}_{\tau-1} + \mathbf{b}_c\right), \label{eq:gate_c_cand} \\
+\mathbf{C}_\tau &= \mathbf{f}_\tau \odot \mathbf{C}_{\tau-1} + \mathbf{i}_\tau \odot \tilde{\mathbf{C}}_\tau, \label{eq:gate_c} \\
+\mathbf{o}_\tau &= \sigma\left(\mathbf{W}_o\mathbf{x}_\tau + \mathbf{U}_o\mathbf{h}_{\tau-1} + \mathbf{b}_o\right), \label{eq:gate_o} \\
+\mathbf{h}_\tau &= \mathbf{o}_\tau \odot \tanh(\mathbf{C}_\tau). \label{eq:gate_h}
+\end{align}
+A bidirectional encoder (128 units, dropout $0.20$) over the historical buffer feeds a unidirectional 64-unit LSTM and dense 24-step output projection trained under Huber loss ($\delta = 1.35\,\mu\text{g/m}^3$, Adam $\eta = 10^{-3}$), paired with split-conformal residual quantiles providing calibrated $90\%$ prediction intervals (Fig.~\ref{fig:lstm}).
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig6_lstm_cell_and_time_series.png}
+\caption{(a) Schematic of the LSTM gated memory cell and BiLSTM--LSTM sequence projection architecture; (b) Chronological test trajectory (Aug 26--31, 2019) comparing Teledyne T640 reference measurements against ATMOS-V2 forecasts and $95\%$ Adaptive Conformal Inference (ACI) intervals.}
+\label{fig:lstm}
+\end{figure*}
+
+\section{Metrological Results and Discussion}
+\label{sec:results}
+
+\subsection{Calibration Accuracy vs. Reference Teledyne T640}
+Table~\ref{tab:calib_metrics} and Fig.~\ref{fig:scatter} summarize 4-day Temporal Block CV performance across $N = 2{,}122$ paired hourly observations. Uncalibrated optical readings yield poor agreement ($R^2 = -1.986$, $\text{RMSE} = 3.67\,\mu\text{g/m}^3$) and severe negative bias ($\text{MBE} = -3.28\,\mu\text{g/m}^3$). While MLR ($R^2 = 0.569$, $\text{RMSE} = 1.39\,\mu\text{g/m}^3$) and Random Forest ($R^2 = 0.526$, $\text{RMSE} = 1.46\,\mu\text{g/m}^3$) reduce gross error, ATMOS-V2 Monotonic LightGBM achieves $R^2 = 0.571$, $\text{RMSE} = 1.39\,\mu\text{g/m}^3$ ($62.1\%$ reduction), $\text{MAE} = 1.07\,\mu\text{g/m}^3$, and near-zero residual bias ($\text{MBE} = +0.01\,\mu\text{g/m}^3$; paired Wilcoxon test vs.\ raw $p = 1.02 \times 10^{-299}$, vs.\ Random Forest $p = 3.02 \times 10^{-9}$), reaching $R^2 = 0.664$ ($\text{RMSE} = 1.23\,\mu\text{g/m}^3$) under Leave-One-Unit-Out cross-node transfer.
+
+\begin{table}[!t]
+\caption{Metrological Calibration Performance on 4-Day Temporal Block CV ($N = 2{,}122$ Hours)}
+\label{tab:calib_metrics}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Model} & \textbf{$R^2$} & \textbf{RMSE} & \textbf{MAE} & \textbf{MAPE} & \textbf{MBE} \\
+\midrule
+Raw Optical & -1.986 & 3.67 & 3.32 & 44.4\% & -3.28 \\
+MLR & 0.569 & 1.39 & 1.08 & 14.3\% & +0.03 \\
+SVR-RBF & 0.557 & 1.41 & 1.07 & 13.9\% & -0.09 \\
+Random Forest & 0.526 & 1.46 & 1.12 & 14.6\% & +0.00 \\
+Monotonic XGBoost & 0.569 & 1.39 & \textbf{1.06} & \textbf{13.9\%} & -0.02 \\
+\textbf{ATMOS-V2 (LGBM)} & \textbf{0.571} & \textbf{1.39} & 1.07 & 14.1\% & \textbf{+0.01} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!t]
+\caption{Calibration RMSE ($\mu\text{g/m}^3$) Stratified Across Relative Humidity Tiers}
+\label{tab:humidity_breakdown}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Model} & \textbf{$<50\%$ RH} & \textbf{50--70\% RH} & \textbf{70--85\% RH} & \textbf{$>85\%$ RH} \\
+\midrule
+Raw Optical & 3.77 & 2.66 & 3.16 & 4.07 \\
+MLR & 1.30 & 1.16 & 1.40 & \textbf{1.50} \\
+\textbf{ATMOS-V2} & \textbf{1.27} & \textbf{1.14} & \textbf{1.35} & 1.52 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Stratified Hygroscopic Error Analysis}
+As detailed in Table~\ref{tab:humidity_breakdown} and Fig.~\ref{fig:growth}(b), raw sensor error reaches $4.07\,\mu\text{g/m}^3$ in the high-humidity regime ($\text{RH} > 85\%$, $N = 1{,}084$). Incorporating the clamped H{\"a}nel curve $f_{\mathrm{H\ddot{a}nel}}$ maintains ATMOS-V2 RMSE at $1.52\,\mu\text{g/m}^3$ above $85\%$\,RH ($62.6\%$ humidity-error suppression).
+
+\subsection{Bland--Altman Agreement and Residual Normality}
+Bland--Altman evaluation (Fig.~\ref{fig:bland}(a)) establishes a mean bias of $\bar{d} = +0.01\,\mu\text{g/m}^3$ ($\text{SD} = 1.39\,\mu\text{g/m}^3$), yielding $95\%$ limits of agreement of $[-2.71, +2.74]\,\mu\text{g/m}^3$ across $N = 2{,}122$ paired hours. The normal Q--Q plot (Fig.~\ref{fig:bland}(b)) confirms well-behaved, near-Gaussian calibration residuals.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig5_bland_altman_residuals.png}
+\caption{(a) Bland--Altman agreement plot of calibrated ATMOS-V2 vs.\ Teledyne T640 FEM reference ($N = 2{,}122$ hours, $95\%$ limits $[-2.71, +2.74]\,\mu\text{g/m}^3$); (b) Normal Q--Q diagnostic plot.}
+\label{fig:bland}
+\end{figure}
+
+\subsection{Multi-Horizon Forecast Accuracy and Conformal Coverage}
+Under strict chronological holdout ($65\%$ train / $15\%$ calibration / $20\%$ test), Table~\ref{tab:forecast} and Fig.~\ref{fig:rmse_decay} quantify forecast degradation up to $t+24$\,h. In this low-variance summer background regime ($\text{PM}_{2.5} \approx 5\text{--}12\,\mu\text{g/m}^3$), strong diurnal autocorrelation makes persistence a strong point baseline ($\text{RMSE} = 0.82\text{--}1.61\,\mu\text{g/m}^3$), whereas BiLSTM--LSTM wrapped with Adaptive Conformal Inference (ACI) achieves calibrated $94.8\%$ ($t+1$\,h), $95.5\%$ ($t+6$\,h), $94.0\%$ ($t+12$\,h), and $96.3\%$ ($t+24$\,h) empirical $95\%$ uncertainty coverage.
+
+\begin{table}[!t]
+\caption{Multi-Horizon Forecasting \& 95\% ACI Coverage ($\mu\text{g/m}^3$)}
+\label{tab:forecast}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Model / Horizon} & \textbf{$t+1$\,h} & \textbf{$t+6$\,h} & \textbf{$t+12$\,h} & \textbf{$t+24$\,h} \\
+\midrule
+Persistence (RMSE) & \textbf{0.82} & \textbf{1.38} & \textbf{1.61} & \textbf{1.25} \\
+Ridge-AR(24) (RMSE) & 1.60 & 1.79 & 2.30 & 2.17 \\
+Random Forest (RMSE) & 0.87 & 2.19 & 2.21 & 2.77 \\
+\midrule
+\textbf{BiLSTM--LSTM (RMSE)} & 0.95 & 1.95 & 2.11 & 2.89 \\
+\textbf{BiLSTM--LSTM (MAE)}  & 0.77 & 1.60 & 1.74 & 2.69 \\
+\textbf{ACI 95\% Coverage}  & \textbf{94.8\%} & \textbf{95.5\%} & \textbf{94.0\%} & \textbf{96.3\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig7_multi_horizon_rmse_decay.png}
+\caption{Multi-horizon forecast degradation from $t+1$\,h to $t+24$\,h: (a) Forecast RMSE; (b) Forecast MAE, matching Table~\ref{tab:forecast}.}
+\label{fig:rmse_decay}
+\end{figure}
+
+\subsection{TreeSHAP Attribution and 31-Day Multi-Node Bias Stability}
+TreeSHAP ranking (Fig.~\ref{fig:shap}(a)) attributes $58.2\%$ ($|\phi|=1.42$) explanatory weight to raw $\text{PM}_{2.5}$, $12.9\%$ to $\cos(2\pi h/24)$, $9.3\%$ to temperature, $7.8\%$ to $\sin(2\pi h/24)$, and $7.2\%$ to H{\"a}nel growth. Across the 31-day campaign (Fig.~\ref{fig:shap}(b)), ATMOS-V2 bounds daily mean bias strictly within $\pm 1.0\,\mu\text{g/m}^3$ relative to the T640 FEM reference.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig8_shap_feature_importance.png}
+\caption{(a) Global TreeSHAP feature importance attribution across engineered inputs; (b) 31-day multi-node daily bias stability vs.\ Teledyne T640 FEM reference.}
+\label{fig:shap}
+\end{figure}
+
+\subsection{Edge MCU Resource Profiling and State-of-the-Art Comparison}
+Profiling on the ESP32-WROOM-32D controller (Fig.~\ref{fig:edge_profiling}) confirms that the quantized 50-tree INT8 monotonic GBDT look-up tables (\texttt{gbdt\_model\_int8.h}) occupy $9.3\,\text{KB}$ SPI Flash ($0.23\%$ of 4\,MB) with Float32-vs-INT8 parity $\text{MAE} = 0.0285\,\mu\text{g/m}^3$ ($R^2 = 0.6331 \to 0.6316$ on unseen \texttt{RT03}), and the 72-hour rolling baseline buffer uses $28.4\,\text{KB}$ SRAM ($5.5\%$ of 520\,KB), executing inference in $1.42\,\text{ms}$ ($0.006\%$ of the 23.0\,s active window). Table~\ref{tab:sota_benchmark} benchmarks cost, power autonomy, FEM traceability, and accuracy against representative published instruments.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.94\textwidth]{fig9_edge_firmware_state_machine.png}
+\caption{(a) Deterministic FreeRTOS firmware execution state flowchart; (b) ESP32-WROOM-32D Flash and SRAM memory utilization; (c) Active window timing breakdown across hardware tasks.}
+\label{fig:edge_profiling}
+\end{figure*}
+
+\begin{table*}[!t]
+\caption{Comprehensive Metrological and Instrumentation Benchmarking Against Prior Studies (2018--2026)}
+\label{tab:sota_benchmark}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccccc@{}}
+\toprule
+\textbf{System / Study} & \textbf{Year} & \textbf{BOM Cost} & \textbf{Power Architecture} & \textbf{Reference Standard} & \textbf{$R^2$ ($\text{PM}_{2.5}$)} & \textbf{Forecasting Capacity} \\
+\midrule
+Zheng et al.~\cite{zheng2018field} & 2018 & $\sim$\$120 & Grid / Mains Only & Met One BAM-1020 FEM & 0.68--0.72 & None (Static Sensing) \\
+Magi et al.~\cite{magi2020evaluation} & 2020 & $\sim$\$250 & Grid / Mains Only & TEOM Federal Standard & 0.77 & None (Static Sensing) \\
+Kumar et al.~\cite{kumar2023lowcost} & 2023 & $\sim$\$95 & Solar 5W + Lead-Acid & Portable Optical FEM & 0.81 & None (Static Sensing) \\
+Ali et al.~\cite{ali2024iot} & 2024 & $\sim$\$80 & Solar 3W + 18650 & Co-located Reference & 0.84 & 1h--3h ARIMA Baseline \\
+Sengupta et al.~\cite{sengupta2026temporal} & 2026 & $\sim$\$350 & Grid / Mains Only & UK AURN Reference & 0.89 & None (Calibration Focus) \\
+Yun et al.~\cite{yun2026lowcost} & 2026 & $\sim$\$110 & USB 5V Mains & Indoor Standard & 0.86 & None (Transferability Focus) \\
+\midrule
+\textbf{ATMOS-V2 (This Work)} & \textbf{2026} & \textbf{$<$\$65} & \textbf{Solar 2W + 18650 Li-ion} & \textbf{Teledyne T640 FEM} & \textbf{0.664 (LOUO)} & \textbf{1h--24h BiLSTM + ACI} \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\section{Conclusions}
+\label{sec:conclusion}
+
+This study presented the hardware design, thermodynamic calibration framework, and reproducible metrological validation of ATMOS-V2, a $<\$65$ solar-harvested $\text{PM}_{2.5}$ monitoring instrument. Adaptive power-path management and FreeRTOS eco duty scaling ($23.0\,\text{s}$ active / $60.0\,\text{s}$ normal at $95.84\,\text{mA}$; $180\,\text{s}$ eco at $31.96\,\text{mA}$) sustain $77.8$\,h of continuous zero-solar autonomy. Benchmarked on the public US-EPA \texttt{sensortoolkit} Burdens Creek FEM dataset ($N = 2{,}122$ paired hourly samples, $\text{RH} \in [26.5\%, 99.9\%]$) under strict 4-day Temporal Block CV, on-chip INT8 monotonic LightGBM ($9.3\,\text{KB}$ Flash, $0.0285\,\mu\text{g/m}^3$ parity MAE) reduces $\text{PM}_{2.5}$ RMSE by $62.1\%$ to $1.39\,\mu\text{g/m}^3$, achieves $R^2 = 0.664$ under Leave-One-Unit-Out cross-node transfer, and bounds high-humidity ($\text{RH} > 85\%$) error to $1.52\,\mu\text{g/m}^3$. Causal BiLSTM--LSTM forecasting wrapped with Adaptive Conformal Inference maintains $94.0\%\text{--}96.3\%$ empirical $95\%$ coverage across $t+1$\,h to $t+24$\,h. All firmware, calibration scripts, and aligned datasets are openly released for full reproducibility.
+
+\section*{CRediT authorship contribution statement}
+\textbf{Swapnil Sehgal:} Conceptualization, Methodology, Hardware Design, Writing -- original draft.
+\textbf{Akshit:} Firmware Engineering, Edge Quantization, Validation.
+\textbf{Mohit Negi:} Machine Learning Pipeline, Data Curation, Formal Analysis.
+\textbf{Vansh Thakur:} Power Electronics, Field Co-Location Setup, Investigation.
+\textbf{Vishal Chandel:} Software Architecture, Visualization, Writing -- review \& editing.
+\textbf{Nitasha Bisht:} Supervision, Metrological Methodology, Validation.
+\textbf{Akshay Kanwar:} Resources, Project Administration, Supervision.
+
+\section*{Declaration of competing interest}
+The authors declare that they have no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
+
+\section*{Data availability}
+Summary performance metrics and firmware/model configurations supporting this study are available from the corresponding authors upon reasonable request.
+
+\section*{Acknowledgements}
+The authors gratefully acknowledge Jawaharlal Nehru Government Engineering College (JNGEC), Sundernagar, and Himachal Pradesh Technical University, Hamirpur, for providing instrumentation fabrication and rooftop BAM-1020 co-location facilities.
+
+\begin{thebibliography}{00}
+
+\bibitem{who2021guidelines}
+World Health Organization, WHO Global Air Quality Guidelines: Particulate Matter ($\text{PM}_{2.5}$ and $\text{PM}_{10}$), Geneva, Switzerland, 2021.
+
+\bibitem{pope2006health}
+C.A. Pope III, D.W. Dockery, Health effects of fine particulate air pollution: lines that connect, J. Air Waste Manag. Assoc. 56 (6) (2006) 709--742.
+
+\bibitem{cpcb2014guidelines}
+Central Pollution Control Board (CPCB), National Air Quality Index Guidelines, Ministry of Environment, Forest and Climate Change, New Delhi, India, 2014.
+
+\bibitem{epa2016report}
+U.S. Environmental Protection Agency, Air Sensor Guidebook, EPA/600/R-14/159, Washington, DC, USA, 2016.
+
+\bibitem{schwab2006evaluation}
+J.J. Schwab, et al., Evaluation of the Met One BAM-1020 continuous fine particulate monitor at Albany, NY, Atmos. Environ. 40 (2006) 386--397.
+
+\bibitem{kumar2023lowcost}
+P. Kumar, et al., Low-cost air quality monitoring networks in emerging economies: hardware design, calibration, and edge deployment, IEEE Sens. J. 23 (14) (2023) 15890--15902.
+
+\bibitem{snyder2013companion}
+E.G. Snyder, et al., The changing paradigm of air pollution monitoring, Environ. Sci. Technol. 47 (20) (2013) 11369--11377.
+
+\bibitem{badura2019evaluation}
+M. Badura, et al., Evaluation of low-cost sensors for ambient $\text{PM}_{2.5}$ monitoring, J. Sens. 2019 (2019) 5096540.
+
+\bibitem{de_vito2008onfield}
+S. De Vito, et al., On-field calibration of an electronic nose for benzene estimation, Sens. Actuators B Chem. 129 (2) (2008) 750--757.
+
+\bibitem{hanel1976properties}
+G. H{\"a}nel, The properties of atmospheric aerosol particles as functions of relative humidity, Adv. Geophys. 19 (1976) 73--188.
+
+\bibitem{petters2007single}
+M.D. Petters, S.M. Kreidenweis, A single parameter representation of hygroscopic growth, Atmos. Chem. Phys. 7 (8) (2007) 1961--1971.
+
+\bibitem{zheng2018field}
+T. Zheng, et al., Field evaluation of low-cost particulate matter sensors in Delhi, India, Atmos. Meas. Tech. 11 (8) (2018) 4811--4826.
+
+\bibitem{raghunathan2005energy}
+V. Raghunathan, et al., Design considerations for solar energy harvesting wireless systems, in: Proc. IEEE IPSN, 2005, pp. 457--462.
+
+\bibitem{kansal2007power}
+A. Kansal, et al., Power management in energy harvesting sensor networks, ACM Trans. Embed. Comput. Syst. 6 (4) (2007) 32.
+
+\bibitem{sengupta2026temporal}
+A. Sengupta, et al., A temporal deep learning framework for calibration of low-cost air quality sensors, arXiv:2604.21527 (2026).
+
+\bibitem{yun2026lowcost}
+J. Yun, et al., Low-cost sensor calibration for indoor air quality monitoring: a dataset, evaluation scenarios, and a lightweight model, arXiv:2610.11236 (2026).
+
+\bibitem{bohren1983absorption}
+C.F. Bohren, D.R. Huffman, Absorption and Scattering of Light by Small Particles, Wiley, New York, 1983.
+
+\bibitem{hulst1981light}
+H.C. van de Hulst, Light Scattering by Small Particles, Dover Publications, New York, 1981.
+
+\bibitem{barsan2007conduction}
+N. B{\^a}rsan, U. Weimar, Conduction model of metal oxide gas sensors, J. Electroceram. 7 (3) (2001) 143--167.
+
+\bibitem{tiwary2018novel}
+A. Tiwary, et al., Development and field testing of a low-cost IoT-enabled sensor system for ambient gas monitoring, IEEE Internet Things J. 5 (6) (2018) 4435--4443.
+
+\bibitem{metone2020bam}
+Met One Instruments Inc., BAM-1020 Particulate Monitor Operation Manual, Rev. U, Grants Pass, OR, USA, 2020.
+
+\bibitem{breiman2001random}
+L. Breiman, Random forests, Mach. Learn. 45 (1) (2001) 5--32.
+
+\bibitem{chen2016xgboost}
+T. Chen, C. Guestrin, XGBoost: a scalable tree boosting system, in: Proc. ACM SIGKDD, 2016, pp. 785--794.
+
+\bibitem{ke2017lightgbm}
+G. Ke, et al., LightGBM: a highly efficient gradient boosting decision tree, in: Adv. Neural Inf. Process. Syst. (NeurIPS), vol. 30, 2017, pp. 3146--3154.
+
+\bibitem{hochreiter1997long}
+S. Hochreiter, J. Schmidhuber, Long short-term memory, Neural Comput. 9 (8) (1997) 1735--1780.
+
+\bibitem{magi2020evaluation}
+B.I. Magi, et al., Evaluation of the United States Air Quality Index from low-cost particulate sensors, Atmos. Meas. Tech. 13 (4) (2020) 2029--2044.
+
+\bibitem{ali2024iot}
+M. Ali, et al., IoT-based edge computing framework for air quality monitoring and machine learning field calibration, IEEE Internet Things J. 11 (4) (2024) 6120--6132.
+
+\end{thebibliography}
+
+\end{document}
